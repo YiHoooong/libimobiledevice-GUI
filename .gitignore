@@ -1,0 +1,6 @@
+# Temporary files
+.tmp/
+
+# Built binaries
+*.exe
+rsrc.syso
