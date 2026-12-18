@@ -18,6 +18,7 @@ type App struct {
 	deviceCombo *walk.ComboBox
 	refreshBtn  *walk.PushButton
 	pairBtn     *walk.PushButton
+	devModeBtn  *walk.PushButton
 	driverBtn   *walk.PushButton
 	driverLbl   *walk.Label
 	langBtn     *walk.PushButton
@@ -89,6 +90,11 @@ func main() {
 								AssignTo:  &app.pairBtn,
 								Text:      tr.BtnPair,
 								OnClicked: app.onPairDevice,
+							},
+							PushButton{
+								AssignTo:  &app.devModeBtn,
+								Text:      tr.BtnDevMode,
+								OnClicked: app.onRevealDevMode,
 							},
 							PushButton{
 								AssignTo:  &app.langBtn,
@@ -219,6 +225,7 @@ func (a *App) onToggleLang() {
 	_ = a.deviceLbl.SetText(tr.ConnectedDevice)
 	_ = a.refreshBtn.SetText(tr.BtnRefresh)
 	_ = a.pairBtn.SetText(tr.BtnPair)
+	_ = a.devModeBtn.SetText(tr.BtnDevMode)
 	_ = a.driverBtn.SetText(tr.BtnInstallDriver)
 	_ = a.langBtn.SetText(tr.BtnLangSwitch)
 	a.refreshDriverStatus()
@@ -267,6 +274,7 @@ func (a *App) setBusy(busy bool) {
 		en := !busy
 		a.refreshBtn.SetEnabled(en)
 		a.pairBtn.SetEnabled(en)
+		a.devModeBtn.SetEnabled(en)
 		a.driverBtn.SetEnabled(en)
 		a.browseBtn.SetEnabled(en)
 		a.installBtn.SetEnabled(en)
@@ -518,5 +526,38 @@ func (a *App) onInstallDrivers() {
 			walk.MsgBox(a.mw, tr.DriverDoneTitle, tr.DriverDoneMsg, walk.MsgBoxIconInformation)
 		})
 		a.onRefreshDevices()
+	}()
+}
+
+func (a *App) onRevealDevMode() {
+	if a.isBusy() {
+		return
+	}
+	tr := a.currentStrings()
+	dev := a.selectedDevice()
+	if dev == nil {
+		walk.MsgBox(a.mw, tr.TitleWarning, tr.MsgSelectDevice, walk.MsgBoxIconWarning)
+		return
+	}
+
+	a.setBusy(true)
+	a.appendLog(fmt.Sprintf(tr.LogDevModeStart, dev.DisplayLabel()))
+
+	go func() {
+		defer a.setBusy(false)
+		err := a.be.RevealDeveloperMode(dev.UDID)
+		tr := a.currentStrings()
+		if err != nil {
+			msg := tr.DevModeFailPrefix + err.Error()
+			a.appendLog("[DevMode] " + msg)
+			a.mw.Synchronize(func() {
+				walk.MsgBox(a.mw, tr.DevModeFailTitle, msg, walk.MsgBoxIconError)
+			})
+			return
+		}
+		a.appendLog("[DevMode] " + tr.DevModeOKMsg)
+		a.mw.Synchronize(func() {
+			walk.MsgBox(a.mw, tr.DevModeOKTitle, tr.DevModeOKMsg, walk.MsgBoxIconInformation)
+		})
 	}()
 }
