@@ -18,6 +18,8 @@ type App struct {
 	deviceCombo *walk.ComboBox
 	refreshBtn  *walk.PushButton
 	pairBtn     *walk.PushButton
+	driverBtn   *walk.PushButton
+	driverLbl   *walk.Label
 	langBtn     *walk.PushButton
 	ipaGroup    *walk.GroupBox
 	ipaEdit     *walk.LineEdit
@@ -65,30 +67,50 @@ func main() {
 			GroupBox{
 				AssignTo: &app.deviceGroup,
 				Title:    tr.GroupDevice,
-				Layout:   HBox{Margins: Margins{Left: 10, Top: 8, Right: 10, Bottom: 8}, Spacing: 8},
+				Layout:   VBox{Margins: Margins{Left: 10, Top: 8, Right: 10, Bottom: 8}, Spacing: 6},
 				Children: []Widget{
-					Label{
-						AssignTo: &app.deviceLbl,
-						Text:     tr.ConnectedDevice,
+					Composite{
+						Layout: HBox{MarginsZero: true, Spacing: 8},
+						Children: []Widget{
+							Label{
+								AssignTo: &app.deviceLbl,
+								Text:     tr.ConnectedDevice,
+							},
+							ComboBox{
+								AssignTo: &app.deviceCombo,
+								Model:    []string{},
+							},
+							PushButton{
+								AssignTo:  &app.refreshBtn,
+								Text:      tr.BtnRefresh,
+								OnClicked: app.onRefreshDevices,
+							},
+							PushButton{
+								AssignTo:  &app.pairBtn,
+								Text:      tr.BtnPair,
+								OnClicked: app.onPairDevice,
+							},
+							PushButton{
+								AssignTo:  &app.langBtn,
+								Text:      tr.BtnLangSwitch,
+								OnClicked: app.onToggleLang,
+							},
+						},
 					},
-					ComboBox{
-						AssignTo: &app.deviceCombo,
-						Model:    []string{},
-					},
-					PushButton{
-						AssignTo:  &app.refreshBtn,
-						Text:      tr.BtnRefresh,
-						OnClicked: app.onRefreshDevices,
-					},
-					PushButton{
-						AssignTo:  &app.pairBtn,
-						Text:      tr.BtnPair,
-						OnClicked: app.onPairDevice,
-					},
-					PushButton{
-						AssignTo:  &app.langBtn,
-						Text:      tr.BtnLangSwitch,
-						OnClicked: app.onToggleLang,
+					Composite{
+						Layout: HBox{MarginsZero: true, Spacing: 8},
+						Children: []Widget{
+							Label{
+								AssignTo: &app.driverLbl,
+								Text:     "",
+							},
+							HSpacer{},
+							PushButton{
+								AssignTo:  &app.driverBtn,
+								Text:      tr.BtnInstallDriver,
+								OnClicked: app.onInstallDrivers,
+							},
+						},
 					},
 				},
 			},
@@ -168,6 +190,7 @@ func main() {
 	}
 
 	app.appendLog(app.tr.LogReadyTools + app.be.BinDir)
+	app.refreshDriverStatus()
 	app.onRefreshDevices()
 	app.mw.Run()
 }
@@ -196,7 +219,9 @@ func (a *App) onToggleLang() {
 	_ = a.deviceLbl.SetText(tr.ConnectedDevice)
 	_ = a.refreshBtn.SetText(tr.BtnRefresh)
 	_ = a.pairBtn.SetText(tr.BtnPair)
+	_ = a.driverBtn.SetText(tr.BtnInstallDriver)
 	_ = a.langBtn.SetText(tr.BtnLangSwitch)
+	a.refreshDriverStatus()
 	_ = a.ipaGroup.SetTitle(tr.GroupIPA)
 	_ = a.browseBtn.SetText(tr.BtnChooseIPA)
 	_ = a.installBtn.SetText(tr.BtnInstall)
@@ -242,6 +267,7 @@ func (a *App) setBusy(busy bool) {
 		en := !busy
 		a.refreshBtn.SetEnabled(en)
 		a.pairBtn.SetEnabled(en)
+		a.driverBtn.SetEnabled(en)
 		a.browseBtn.SetEnabled(en)
 		a.installBtn.SetEnabled(en)
 	})
@@ -425,5 +451,72 @@ func (a *App) onInstallIPA() {
 				walk.MsgBox(a.mw, tr.TitleInstallFail, msg, walk.MsgBoxIconError)
 			}
 		})
+	}()
+}
+
+func (a *App) refreshDriverStatus() {
+	go func() {
+		st := backend.CheckAppleDriverStatus()
+		tr := a.currentStrings()
+		text := tr.DriverStatusMiss
+		if st.Installed && st.Running {
+			text = tr.DriverStatusOK
+		} else if st.Installed {
+			text = tr.DriverStatusStop
+		}
+		a.mw.Synchronize(func() {
+			_ = a.driverLbl.SetText(text)
+		})
+	}()
+}
+
+func (a *App) onInstallDrivers() {
+	if a.isBusy() {
+		return
+	}
+	a.mu.Lock()
+	tr := a.tr
+	cnOptimized := a.lang == i18n.ZH
+	a.mu.Unlock()
+
+	if walk.MsgBox(a.mw, tr.DriverConfirmTitle, tr.DriverConfirmMsg, walk.MsgBoxYesNo|walk.MsgBoxIconQuestion) != walk.DlgCmdYes {
+		return
+	}
+
+	a.setBusy(true)
+	a.mw.Synchronize(func() {
+		a.progressBar.SetValue(0)
+	})
+
+	go func() {
+		err := backend.InstallAppleDrivers(
+			cnOptimized,
+			func(line string) {
+				a.appendLog(line)
+			},
+			func(pct int) {
+				a.mw.Synchronize(func() {
+					a.progressBar.SetValue(pct)
+				})
+			},
+		)
+		a.setBusy(false)
+		a.refreshDriverStatus()
+
+		tr := a.currentStrings()
+		if err != nil {
+			msg := tr.DriverFailPrefix + err.Error()
+			a.appendLog("[Driver] " + msg)
+			a.mw.Synchronize(func() {
+				walk.MsgBox(a.mw, tr.DriverFailTitle, msg, walk.MsgBoxIconError)
+			})
+			return
+		}
+
+		a.appendLog("[Driver] " + tr.DriverDoneMsg)
+		a.mw.Synchronize(func() {
+			walk.MsgBox(a.mw, tr.DriverDoneTitle, tr.DriverDoneMsg, walk.MsgBoxIconInformation)
+		})
+		a.onRefreshDevices()
 	}()
 }

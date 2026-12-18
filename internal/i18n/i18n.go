@@ -15,7 +15,17 @@ type Strings struct {
 	ConnectedDevice   string
 	BtnRefresh        string
 	BtnPair           string
+	BtnInstallDriver  string
 	BtnLangSwitch     string
+	DriverStatusOK    string
+	DriverStatusStop  string
+	DriverStatusMiss  string
+	DriverConfirmTitle string
+	DriverConfirmMsg  string
+	DriverDoneTitle   string
+	DriverDoneMsg     string
+	DriverFailTitle   string
+	DriverFailPrefix  string
 	GroupIPA          string
 	NoIPASelected     string
 	BtnChooseIPA      string
@@ -58,7 +68,17 @@ var enStrings = Strings{
 	ConnectedDevice:   "Device:",
 	BtnRefresh:        "Refresh",
 	BtnPair:           "Pair / Trust",
+	BtnInstallDriver:  "Install Apple Drivers",
 	BtnLangSwitch:     "中文",
+	DriverStatusOK:    "Apple Mobile Device Service: Running",
+	DriverStatusStop:  "Apple Mobile Device Service: Installed (Stopped)",
+	DriverStatusMiss:  "Apple Mobile Device Service: Not Detected (Click 'Install Apple Drivers' if iPhone isn't recognized)",
+	DriverConfirmTitle: "Install Apple Drivers",
+	DriverConfirmMsg:  "This will download AppleMobileDeviceSupport64.msi (from Apple iTunes) and official Apple USB/Ethernet drivers (from Microsoft Update Catalog), then request Administrator permission (UAC) to install them.\n\nContinue?",
+	DriverDoneTitle:   "Drivers Installed",
+	DriverDoneMsg:     "Apple Mobile Device Support and USB/Ethernet drivers have been installed. Replug your iPhone if it is not detected yet.",
+	DriverFailTitle:   "Driver Installation Failed",
+	DriverFailPrefix:  "Driver installation failed: ",
 	GroupIPA:          "2. Select & Install IPA",
 	NoIPASelected:     "No .ipa file selected",
 	BtnChooseIPA:      "Browse IPA...",
@@ -101,7 +121,17 @@ var zhStrings = Strings{
 	ConnectedDevice:   "已连接设备:",
 	BtnRefresh:        "刷新设备",
 	BtnPair:           "配对/信任",
+	BtnInstallDriver:  "安装 Apple 驱动",
 	BtnLangSwitch:     "English",
+	DriverStatusOK:    "Apple 驱动服务 (Apple Mobile Device Service): 运行中",
+	DriverStatusStop:  "Apple 驱动服务: 已安装（未启动）",
+	DriverStatusMiss:  "未检测到 Apple 驱动服务（如无法识别 iPhone，可点击「安装 Apple 驱动」一键安装）",
+	DriverConfirmTitle: "安装 Apple 驱动",
+	DriverConfirmMsg:  "将直接从苹果与微软官方国内 CDN 多线程下载并安装 AppleMobileDeviceSupport64.msi 及 Apple USB/共享网络驱动（不依赖 GitHub，不安装完整 iTunes）。\n\n安装阶段会弹出一次管理员权限（UAC）确认，是否继续？",
+	DriverDoneTitle:   "驱动安装完成",
+	DriverDoneMsg:     "Apple Mobile Device Support 与官方 USB/共享网络驱动已安装完成。如仍未识别，可重新拔插 iPhone 或重启电脑。",
+	DriverFailTitle:   "驱动安装失败",
+	DriverFailPrefix:  "驱动安装失败: ",
 	GroupIPA:          "2. 选择并安装 IPA",
 	NoIPASelected:     "尚未选择 .ipa 文件",
 	BtnChooseIPA:      "选择 IPA...",

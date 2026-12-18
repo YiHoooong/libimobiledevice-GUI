@@ -8,6 +8,7 @@ A lightweight, single-file Windows GUI for [libimobiledevice](https://github.com
 - **Bilingual UI (English / 简体中文)**: Auto-detects Windows UI language with an instant one-click language switch button.
 - **Single-file Executable**: Embeds `idevice_id`, `ideviceinfo`, `idevicepair`, `ideviceinstaller` and required DLLs via `//go:embed` (~15 MB total, ~10–15 MB RAM).
 - **Device Detection & Pairing**: Lists connected iPhones (device name, iOS version, model, UDID) and supports one-click `idevicepair pair`.
+- **One-Click Apple Driver Installer**: Detects `Apple Mobile Device Service` status and can download & install `AppleMobileDeviceSupport64.msi` + official Microsoft Apple USB/Ethernet drivers directly from Apple & Microsoft CDNs (multi-threaded range download with auto-retry, no GitHub dependency, no full iTunes needed).
 - **IPA Metadata Preview & Install**: Parses `Payload/*.app/Info.plist` (App Name, Bundle ID, Version, Size) and streams live installation progress & logs.
 
 ## Prerequisites / 运行前提
@@ -22,3 +23,4 @@ go build -ldflags="-H windowsgui -s -w" -o libimobiledevice-gui.exe .
 ## Credits
 - [libimobiledevice](https://github.com/libimobiledevice/libimobiledevice) & [ideviceinstaller](https://github.com/libimobiledevice/ideviceinstaller)
 - Prebuilt Windows binaries from [iFred09/libimobiledevice-windows](https://github.com/iFred09/libimobiledevice-windows)
+- Apple driver installation workflow inspired by [NelloKudo/Apple-Mobile-Drivers-Installer](https://github.com/NelloKudo/Apple-Mobile-Drivers-Installer)
