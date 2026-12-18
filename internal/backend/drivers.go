@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf8"
 	"unsafe"
 )
 
@@ -139,6 +140,7 @@ func InstallAppleDrivers(
 	batPath := filepath.Join(tempDir, "install_drivers.cmd")
 	batContent := strings.Join([]string{
 		"@echo off",
+		"chcp 65001 >nul",
 		"cd /d \"%~dp0\"",
 		"echo [1/3] Installing AppleMobileDeviceSupport64.msi... > \"%~dp0install.log\"",
 		"msiexec /i \"%~dp0AppleMobileDeviceSupport64.msi\" /qn /norestart >> \"%~dp0install.log\" 2>&1",
@@ -161,7 +163,7 @@ func InstallAppleDrivers(
 	}
 
 	if rawLog, err := os.ReadFile(logFile); err == nil {
-		for _, line := range strings.Split(string(rawLog), "\n") {
+		for _, line := range strings.Split(decodeWindowsText(rawLog), "\n") {
 			t := strings.TrimSpace(line)
 			if t != "" {
 				log("  " + t)
@@ -514,4 +516,38 @@ func runElevatedAndWait(file, params, dir string) error {
 		_, _ = syscall.WaitForSingleObject(sei.hProcess, syscall.INFINITE)
 	}
 	return nil
+}
+
+// decodeWindowsText returns UTF-8 text; if b is not valid UTF-8, decodes it from the Windows ANSI/OEM code page.
+func decodeWindowsText(b []byte) string {
+	if len(b) == 0 || utf8.Valid(b) {
+		return string(b)
+	}
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	mb2wc := kernel32.NewProc("MultiByteToWideChar")
+	const cpACP = 0
+	n, _, _ := mb2wc.Call(
+		uintptr(cpACP),
+		0,
+		uintptr(unsafe.Pointer(&b[0])),
+		uintptr(len(b)),
+		0,
+		0,
+	)
+	if n == 0 {
+		return string(b)
+	}
+	wbuf := make([]uint16, n)
+	r, _, _ := mb2wc.Call(
+		uintptr(cpACP),
+		0,
+		uintptr(unsafe.Pointer(&b[0])),
+		uintptr(len(b)),
+		uintptr(unsafe.Pointer(&wbuf[0])),
+		n,
+	)
+	if r == 0 {
+		return string(b)
+	}
+	return syscall.UTF16ToString(wbuf[:r])
 }
