@@ -3,4 +3,5 @@
 
 # Built binaries
 *.exe
+*.exe~
 rsrc.syso
