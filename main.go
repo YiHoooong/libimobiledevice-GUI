@@ -92,11 +92,6 @@ func main() {
 								OnClicked: app.onPairDevice,
 							},
 							PushButton{
-								AssignTo:  &app.devModeBtn,
-								Text:      tr.BtnDevMode,
-								OnClicked: app.onRevealDevMode,
-							},
-							PushButton{
 								AssignTo:  &app.langBtn,
 								Text:      tr.BtnLangSwitch,
 								OnClicked: app.onToggleLang,
@@ -111,6 +106,11 @@ func main() {
 								Text:     "",
 							},
 							HSpacer{},
+							PushButton{
+								AssignTo:  &app.devModeBtn,
+								Text:      tr.BtnDevMode,
+								OnClicked: app.onRevealDevMode,
+							},
 							PushButton{
 								AssignTo:  &app.driverBtn,
 								Text:      tr.BtnInstallDriver,
