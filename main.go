@@ -354,8 +354,8 @@ func (a *App) onPairDevice() {
 	a.appendLog(fmt.Sprintf(tr.LogPairing, dev.UDID))
 
 	go func() {
-		defer a.setBusy(false)
 		ok, rawMsg := a.be.PairDevice(dev.UDID)
+		a.setBusy(false)
 		tr := a.currentStrings()
 		msg := rawMsg
 		if msg == "" {
@@ -373,6 +373,9 @@ func (a *App) onPairDevice() {
 				walk.MsgBox(a.mw, tr.TitlePairWarning, msg, walk.MsgBoxIconWarning)
 			}
 		})
+		if ok {
+			a.onRefreshDevices()
+		}
 	}()
 }
 

@@ -1,8 +1,13 @@
 package backend
 
 import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/rsa"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/binary"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"net"
@@ -225,13 +230,91 @@ func connectUsbmuxPort(deviceID uint64, port uint16) (net.Conn, error) {
 func makeDeviceTLSConfig(pr *pairRecord) (*tls.Config, error) {
 	cert, err := tls.X509KeyPair(pr.HostCertificate, pr.HostPrivateKey)
 	if err != nil {
-		return nil, fmt.Errorf("invalid host certificate/key in pairing record: %w", err)
+		// Fallback for older libimobiledevice/idevicepair certs that trigger
+		// "x509: unsupported time format" in Go's strict x509.ParseCertificate.
+		cert, err = parseLenientTLSKeyPair(pr.HostCertificate, pr.HostPrivateKey)
+		if err != nil {
+			return nil, fmt.Errorf("invalid host certificate/key in pairing record: %w", err)
+		}
 	}
 	return &tls.Config{
 		Certificates:       []tls.Certificate{cert},
 		InsecureSkipVerify: true,
 		MinVersion:         tls.VersionTLS12,
 	}, nil
+}
+
+func parseLenientTLSKeyPair(certPEM, keyPEM []byte) (tls.Certificate, error) {
+	var cert tls.Certificate
+	rest := certPEM
+	for {
+		var blk *pem.Block
+		blk, rest = pem.Decode(rest)
+		if blk == nil {
+			break
+		}
+		if blk.Type == "CERTIFICATE" {
+			cert.Certificate = append(cert.Certificate, blk.Bytes)
+		}
+	}
+	if len(cert.Certificate) == 0 {
+		return cert, fmt.Errorf("no CERTIFICATE PEM block found")
+	}
+
+	var keyBlk *pem.Block
+	rest = keyPEM
+	for {
+		var blk *pem.Block
+		blk, rest = pem.Decode(rest)
+		if blk == nil {
+			break
+		}
+		if strings.Contains(blk.Type, "PRIVATE KEY") {
+			keyBlk = blk
+			break
+		}
+	}
+	if keyBlk == nil {
+		return cert, fmt.Errorf("no PRIVATE KEY PEM block found")
+	}
+
+	var priv crypto.Signer
+	if k, err := x509.ParsePKCS1PrivateKey(keyBlk.Bytes); err == nil {
+		priv = k
+	} else if k, err := x509.ParsePKCS8PrivateKey(keyBlk.Bytes); err == nil {
+		if s, ok := k.(crypto.Signer); ok {
+			priv = s
+		}
+	} else if k, err := x509.ParseECPrivateKey(keyBlk.Bytes); err == nil {
+		priv = k
+	}
+	if priv == nil {
+		return cert, fmt.Errorf("unsupported private key format")
+	}
+	cert.PrivateKey = priv
+
+	pubAlg := x509.UnknownPublicKeyAlgorithm
+	sigAlg := x509.UnknownSignatureAlgorithm
+	switch priv.(type) {
+	case *rsa.PrivateKey:
+		pubAlg = x509.RSA
+		sigAlg = x509.SHA256WithRSA
+	case *ecdsa.PrivateKey:
+		pubAlg = x509.ECDSA
+		sigAlg = x509.ECDSAWithSHA256
+	}
+
+	// Provide a synthetic Leaf so crypto/tls uses the exact original DER bytes on the wire
+	// without re-running strict x509.ParseCertificate on malformed legacy timestamps.
+	cert.Leaf = &x509.Certificate{
+		Raw:                cert.Certificate[0],
+		Version:            3,
+		PublicKey:          priv.Public(),
+		PublicKeyAlgorithm: pubAlg,
+		SignatureAlgorithm: sigAlg,
+		KeyUsage:           x509.KeyUsageDigitalSignature,
+	}
+	return cert, nil
 }
 
 func toUint64(v any) (uint64, bool) {
